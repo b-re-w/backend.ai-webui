@@ -8,6 +8,7 @@ import {
 } from '../helper/labAcceleratorGroups';
 import { useSuspendedBackendaiClient } from '../hooks';
 import { ResourceSlotName, useResourceSlotsDetails } from '../hooks/backendai';
+import { useSuspenseTanQuery } from '../hooks/reactQueryAlias';
 import { useCurrentProjectValue } from '../hooks/useCurrentProject';
 import { useResourceLimitAndRemaining } from '../hooks/useResourceLimitAndRemaining';
 import { LabAcceleratorTable } from './LabAcceleratorTable';
@@ -62,6 +63,38 @@ const MyResource: React.FC<MyResourceProps> = ({
 
   const resourceSlotsDetails = useResourceSlotsDetails();
   const baiClient = useSuspendedBackendaiClient();
+
+  // Lab: where each slot type exists, from the agents of the resource groups the user may use.
+  // Unlike check-presets this does not depend on what other users hold. Normal users can list
+  // agents only when the manager has `hide-agents = false`; otherwise this is null.
+  const { data: groupCapacity } = useSuspenseTanQuery<Record<
+    string,
+    Record<string, number>
+  > | null>({
+    queryKey: ['MyResource', 'groupCapacity', internalFetchKey, fetchKey],
+    queryFn: async () => {
+      try {
+        const result = await baiClient.query(
+          `query { agent_summary_list(limit: 1000, offset: 0, status: "ALIVE") {
+            items { scaling_group available_slots }
+          } }`,
+          {},
+        );
+        const capacity: Record<string, Record<string, number>> = {};
+        for (const agent of result?.agent_summary_list?.items ?? []) {
+          const slots = JSON.parse(agent.available_slots ?? '{}');
+          const group = (capacity[agent.scaling_group] ??= {});
+          for (const [key, value] of Object.entries(slots)) {
+            group[key] = (group[key] ?? 0) + (Number(value) || 0);
+          }
+        }
+        return capacity;
+      } catch {
+        return null;
+      }
+    },
+    staleTime: 0,
+  });
 
   const resourceData = (() => {
     // A failed request is a no-data state, not zero usage across every slot.
@@ -168,6 +201,7 @@ const MyResource: React.FC<MyResourceProps> = ({
     })),
     checkPresetInfo?.scaling_groups,
     baiClient?._config?.resourceGroupOrder,
+    groupCapacity,
   );
   return (
     <BAIFlex

@@ -75,6 +75,65 @@ describe('arrangeLabAccelerators', () => {
   });
 });
 
+describe('arrangeLabAccelerators with agent capacity', () => {
+  // Other users hold all of A6000 (console) and PRO 5000 72GB (primary): the user's own
+  // remaining and usage are 0 there, so only the agents say where the models live.
+  const all = [
+    slot('cuda-a6000.shares', 'A6000'),
+    slot('cuda-pro5000-72.shares', 'PRO 5000 72GB'),
+    slot('cuda-pro6000.shares', 'PRO 6000'),
+  ];
+  const zero = (key: string) => ({ remaining: { [key]: '0' }, using: {} });
+  const groups = {
+    console: zero('cuda-a6000.shares'),
+    primary: {
+      remaining: { 'cuda-pro5000-72.shares': '0', 'cuda-pro6000.shares': '2' },
+      using: {},
+    },
+  };
+  const capacity = {
+    console: { 'cuda-a6000.shares': '1', 'cuda-pro6000.shares': '0' },
+    primary: { 'cuda-pro5000-72.shares': '2', 'cuda-pro6000.shares': '2' },
+  };
+
+  it('places a fully taken model in the group that has it', () => {
+    const layout = arrangeLabAccelerators(
+      all,
+      groups,
+      ['primary', 'console'],
+      capacity,
+    );
+    expect(layout.servers.map((s) => s.name)).toEqual(['primary', 'console']);
+    expect(layout.servers[0].reserved.map((m) => m.title)).toEqual([
+      'PRO 5000 72GB',
+      'PRO 6000',
+    ]);
+    expect(layout.servers[1].reserved.map((m) => m.title)).toEqual(['A6000']);
+  });
+
+  it('falls back to the unnamed group without capacity data', () => {
+    const layout = arrangeLabAccelerators(all, groups, ['primary', 'console']);
+    expect(layout.servers.find((s) => s.name === '')?.reserved).toHaveLength(2);
+  });
+
+  it('uses used / (using + remaining) as the denominator in that group', () => {
+    const layout = arrangeLabAccelerators(
+      [slot('cuda-a6000.shares', 'A6000', 0.5)],
+      {
+        console: {
+          remaining: { 'cuda-a6000.shares': '0' },
+          using: { 'cuda-a6000.shares': '0.5' },
+        },
+      },
+      [],
+      { console: { 'cuda-a6000.shares': '1' } },
+    );
+    expect(layout.servers[0].reserved[0]).toEqual(
+      expect.objectContaining({ used: 0.5, total: 0.5 }),
+    );
+  });
+});
+
 describe('pairReservedAndSpot', () => {
   it('puts a model and its spot slot on one row', () => {
     const layout = arrangeLabAccelerators(slots, scalingGroups, ['primary']);

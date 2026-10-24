@@ -54,12 +54,20 @@ const toNumber = (value: unknown) => {
  * @param scalingGroups check-presets `scaling_groups`: a model belongs to the
  *   group that has capacity left for it or where the user is using it
  * @param order preferred resource group order (`resourceGroupOrder`)
+ * @param groupCapacity slot capacity per resource group from the agents there
+ *   (sum of `available_slots`). It tells where a slot type exists no matter
+ *   how much of it other users hold; when missing, a model is placed by the
+ *   user's own remaining or usage in check-presets, which misplaces a model
+ *   whose capacity is fully taken by others.
  */
 export function arrangeLabAccelerators(
   slots: LabAcceleratorSlot[],
   scalingGroups: Record<string, ScalingGroupSlots> | null | undefined,
   order: ReadonlyArray<string> = [],
+  groupCapacity?: Record<string, Record<string, unknown>> | null,
 ): LabAcceleratorLayout {
+  const hasCapacity = (group: string, key: string) =>
+    toNumber(groupCapacity?.[group]?.[key]) > 0;
   // A slot exists when some resource group has capacity for it (or it is in use); with no group
   // data, when its own total says so. Slot types a group merely knows by name (capacity 0) are
   // not devices anyone has, so they are left out.
@@ -67,9 +75,10 @@ export function arrangeLabAccelerators(
     scalingGroups
       ? _.some(
           scalingGroups,
-          (group) =>
+          (group, name) =>
             toNumber(group?.remaining?.[slot.key]) > 0 ||
-            toNumber(group?.using?.[slot.key]) > 0,
+            toNumber(group?.using?.[slot.key]) > 0 ||
+            hasCapacity(name, slot.key),
         )
       : Number.isFinite(slot.total) && slot.total > 0;
   const models = new Map<
@@ -111,14 +120,20 @@ export function arrangeLabAccelerators(
     entry.total = Math.max(entry.total, slot.total);
   }
 
-  const groupNames = _.sortBy(_.keys(scalingGroups ?? {}), [
-    (name) => {
-      const index = order.indexOf(name);
-      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
-    },
-    (name) => name,
-  ]);
+  const groupNames = _.sortBy(
+    _.union(_.keys(scalingGroups ?? {}), _.keys(groupCapacity ?? {})),
+    [
+      (name) => {
+        const index = order.indexOf(name);
+        return index < 0 ? Number.MAX_SAFE_INTEGER : index;
+      },
+      (name) => name,
+    ],
+  );
+  // Where the agents have the slot wins; the user's own remaining or usage is the fallback
+  // when agents cannot be listed (or none in the group has it).
   const groupOf = (keys: string[]) =>
+    _.find(groupNames, (name) => keys.some((key) => hasCapacity(name, key))) ??
     _.find(groupNames, (name) =>
       keys.some(
         (key) =>
