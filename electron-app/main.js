@@ -117,6 +117,12 @@ function confirmLeave(contents, parentWindow) {
     });
     if (choice === 0) {
       event.preventDefault(); // ignore beforeunload and close
+    } else {
+      // The dialog took focus away from the page; give it back so the page
+      // (e.g. a terminal) keeps taking keys after the close was cancelled.
+      setImmediate(() => {
+        if (!contents.isDestroyed()) contents.focus();
+      });
     }
   });
 }
@@ -1044,6 +1050,26 @@ function newAppWindow(details) {
   win.on('unmaximize', layout);
   win.on('enter-full-screen', layout);
   win.on('leave-full-screen', layout);
+  screen.on('display-metrics-changed', layout);
+  win.once('closed', () =>
+    screen.removeListener('display-metrics-changed', layout),
+  );
+
+  // The window's own page is the title bar, so nothing else gives the app view
+  // keyboard focus. After restore, unlock or a window switch focus would stay on
+  // the title bar and the app (e.g. a ttyd terminal) would still paint but ignore
+  // clicks and keys.
+  const focusView = () => {
+    if (!viewAttached || win.isDestroyed() || view.webContents.isDestroyed()) return;
+    layout();
+    view.webContents.focus();
+  };
+  win.on('focus', () => {
+    if (!viewAttached || view.webContents.isDestroyed()) return;
+    if (win.webContents.isFocused() || !view.webContents.isFocused()) focusView();
+  });
+  win.on('restore', focusView);
+  win.on('show', focusView);
 
   const setTitle = (title) => {
     win.setTitle(title);
@@ -1087,6 +1113,18 @@ function newAppWindow(details) {
     event.preventDefault();
     view.webContents.close({ waitForBeforeUnload: true });
   });
+  view.webContents.on('render-process-gone', (_event, details) => {
+    console.error('App view render process gone:', details);
+    if (details.reason !== 'clean-exit' && !view.webContents.isDestroyed()) {
+      view.webContents.reload();
+    }
+  });
+  view.webContents.on('unresponsive', () => {
+    console.warn('App view is unresponsive:', view.webContents.getURL());
+  });
+  view.webContents.on('responsive', () => {
+    console.warn('App view is responsive again:', view.webContents.getURL());
+  });
   confirmLeave(view.webContents, win);
   confirmLeave(win.webContents, win); // the app page itself after a PWA hand-off
   view.webContents.on('destroyed', () => {
@@ -1097,7 +1135,7 @@ function newAppWindow(details) {
   win.once('ready-to-show', () => win.show());
   win.loadURL(appTitleBarPage(colors));
   view.webContents.loadURL(details.url);
-  if (debugMode === true) {
+  if (debugMode === true || process.env.BAI_APP_DEVTOOLS === '1') {
     devtools = new BrowserWindow();
     view.webContents.setDevToolsWebContents(devtools.webContents);
     view.webContents.openDevTools({ mode: 'detach' });
