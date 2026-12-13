@@ -15,7 +15,6 @@ import { Segmented, Skeleton, theme, Typography } from 'antd';
 import {
   BAIFlex,
   BAIBoardItemTitle,
-  ResourceStatistics,
   convertToNumber,
   processMemoryValue,
   BAIFetchKeyButton,

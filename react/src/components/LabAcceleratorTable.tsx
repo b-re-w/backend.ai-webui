@@ -9,7 +9,6 @@
  * are and shows the labgpu slots in this table.
  */
 import {
-  LabAcceleratorModel,
   LabAcceleratorRow,
   arrangeLabAccelerators,
   pairReservedAndSpot,
@@ -89,6 +88,8 @@ const ServerBlock: React.FC<{
     });
   });
   useEffect(() => {
+    // Lab: re-measuring on a content change must reset the widths first, so the setState is intended.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     measureOnChange();
   }, [contentKey, columns]);
   return (

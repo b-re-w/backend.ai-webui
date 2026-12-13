@@ -14,7 +14,6 @@ import {
   BAIFlexProps,
   convertToNumber,
   processMemoryValue,
-  ResourceStatistics,
 } from 'backend.ai-ui';
 import * as _ from 'lodash-es';
 import { useTransition, ReactNode } from 'react';

@@ -13,7 +13,7 @@ import { useSuspendedBackendaiClient } from '../hooks';
 import { useCurrentUserInfo } from '../hooks/backendai';
 import { useInterval } from 'backend.ai-ui';
 import * as _ from 'lodash-es';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { fetchQuery, graphql, useRelayEnvironment } from 'react-relay';
 
 const POLL_MS = 3_000;
@@ -53,7 +53,7 @@ const LabDesktopUrlRelay: React.FC = () => {
   const relayEnv = useRelayEnvironment();
   const baiClient = useSuspendedBackendaiClient();
   const [userInfo] = useCurrentUserInfo();
-  const startedRef = useRef(Date.now());
+  const [startedAt] = useState(() => Date.now());
   const sessionsRef = useRef<Array<{ id: string; key: string }>>([]);
   const seenRef = useRef<Record<string, string>>({});
   // Sessions whose request file could not be read (no GPU plugin mount, created before it):
@@ -124,7 +124,7 @@ const LabDesktopUrlRelay: React.FC = () => {
             const line = (await blob.text()).trim();
             if (!line || line === seenRef.current[id]) return;
             seenRef.current[id] = line;
-            const url = parseRequest(line, startedRef.current);
+            const url = parseRequest(line, startedAt);
             if (url) opener.openExternal?.(url);
           } catch {
             missingRef.current.add(id);

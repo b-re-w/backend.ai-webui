@@ -19,7 +19,6 @@ import {
   subNumberWithUnits,
   addNumberWithUnits,
   BAIBoardItemTitle,
-  ResourceStatistics,
   convertToNumber,
   processMemoryValue,
   BAIFlexProps,
