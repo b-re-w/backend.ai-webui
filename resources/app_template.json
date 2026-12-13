@@ -27,6 +27,15 @@
         "src": "./resources/icons/terminal.svg"
       }
     ],
+    "herdr": [
+      {
+        "name": "herdr",
+        "title": "herdr",
+        "category": "1.Utilities",
+        "redirect": "",
+        "src": "./resources/icons/herdr.svg"
+      }
+    ],
     "filebrowser": [
       {
         "name": "filebrowser",
