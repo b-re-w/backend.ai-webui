@@ -17,6 +17,8 @@ export interface UserSettings {
   has_opened_tour_neo_deployment_validation?: boolean;
   has_opened_tour_deployment_preset_validation?: boolean;
   desktop_notification?: boolean;
+  // Lab: terminal opened by the session terminal app button.
+  default_terminal?: 'ttyd' | 'herdr';
   compact_sidebar?: boolean;
   preserve_login?: boolean;
   open_links_externally?: boolean;

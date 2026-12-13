@@ -21,7 +21,7 @@
     "ttyd": [
       {
         "name": "ttyd",
-        "title": "Console",
+        "title": "Tmux",
         "category": "1.Utilities",
         "redirect": "",
         "src": "./resources/icons/terminal.svg"
@@ -30,7 +30,7 @@
     "herdr": [
       {
         "name": "herdr",
-        "title": "herdr",
+        "title": "Herdr",
         "category": "1.Utilities",
         "redirect": "",
         "src": "./resources/icons/herdr.svg"

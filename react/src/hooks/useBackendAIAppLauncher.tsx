@@ -6,6 +6,7 @@ import { useSuspendedBackendaiClient, useWebUINavigate } from '.';
 import { useBackendAIAppLauncherFragment$key } from '../__generated__/useBackendAIAppLauncherFragment.graphql';
 import { requestLocalProxyToken } from '../helper/localProxyToken';
 import { useSetBAINotification } from './useBAINotification';
+import { useBAISettingUserState } from './useBAISetting';
 import { useProjectPath } from './useRouteScope';
 import { BAILink, useBAILogger, useErrorMessageResolver } from 'backend.ai-ui';
 import * as _ from 'lodash-es';
@@ -30,6 +31,8 @@ export const useBackendAIAppLauncher = (
   const buildProjectPath = useProjectPath();
   const baiClient = useSuspendedBackendaiClient();
   const { logger } = useBAILogger();
+  // Lab: terminal chosen in the user settings (default Tmux, i.e. ttyd).
+  const [defaultTerminal] = useBAISettingUserState('default_terminal');
 
   const session = useFragment(
     graphql`
@@ -734,7 +737,7 @@ export const useBackendAIAppLauncher = (
     onPrepared?: (workInfo: Awaited<ReturnType<typeof _launchApp>>) => void;
   }) => {
     const notificationKey = `${appNotificationKey}-${app}`;
-    const appName = app === 'ttyd' ? 'Console' : app;
+    const appName = app === 'ttyd' ? 'Tmux' : app === 'herdr' ? 'Herdr' : app;
 
     // Create promise that will drive the notification lifecycle
     const launchPromise = _launchApp({
@@ -975,7 +978,9 @@ export const useBackendAIAppLauncher = (
 
   return {
     /**
-     * Convenience method to launch terminal (ttyd) app.
+     * Convenience method to launch the terminal app chosen in the user settings
+     * (Tmux = ttyd by default, or Herdr). Lab: falls back to ttyd when the session has no
+     * herdr service port (sessions created before herdr was added).
      * Uses the new launchApp() wrapper with full notification integration.
      */
     runTerminal: ({
@@ -985,8 +990,18 @@ export const useBackendAIAppLauncher = (
       openToPublic?: boolean;
       allowedClientIps?: Array<string>;
     }) => {
+      let hasHerdr = false;
+      try {
+        hasHerdr = _.some(JSON.parse(session?.service_ports || '[]'), {
+          name: 'herdr',
+        });
+      } catch {
+        hasHerdr = false;
+      }
+      const terminalApp =
+        defaultTerminal === 'herdr' && hasHerdr ? 'herdr' : 'ttyd';
       return launchAppWithNotification({
-        app: 'ttyd',
+        app: terminalApp,
         openToPublic,
         allowedClientIps,
         onPrepared(workInfo) {

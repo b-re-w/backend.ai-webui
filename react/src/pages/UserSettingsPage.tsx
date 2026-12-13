@@ -108,6 +108,8 @@ const UserPreferencesPage = () => {
   );
   const [compactSidebar, setCompactSidebar] =
     useBAISettingUserState('compact_sidebar');
+  const [defaultTerminal, setDefaultTerminal] =
+    useBAISettingUserState('default_terminal');
   const [selectedLanguage, setSelectedLanguage] =
     useBAISettingUserState('selected_language');
   const [, setLanguage] = useBAISettingGeneralState('language');
@@ -330,6 +332,22 @@ const UserPreferencesPage = () => {
             });
             window.dispatchEvent(event);
           },
+        },
+        {
+          // Lab: terminal opened by the session terminal app button.
+          'data-testid': 'items-default-terminal',
+          type: 'select',
+          title: t('userSettings.DefaultTerminal'),
+          description: t('userSettings.DescDefaultTerminal'),
+          selectProps: {
+            options: [
+              { label: 'Tmux', value: 'ttyd' },
+              { label: 'Herdr', value: 'herdr' },
+            ],
+          },
+          defaultValue: 'ttyd',
+          value: defaultTerminal ?? 'ttyd',
+          onChange: (value: any) => setDefaultTerminal(value),
         },
         globalThis.isElectron && {
           'data-testid': 'items-keep-login-session-information',
