@@ -366,7 +366,8 @@ const UserPreferencesPage = () => {
           title: t('userSettings.OpenLinksExternally'),
           description: t('userSettings.DescOpenLinksExternally'),
           defaultValue: true,
-          value: openLinksExternally,
+          // Lab: never stored means on, as the desktop app applies it.
+          value: openLinksExternally !== false,
           onChange: setOpenLinksExternally,
         },
         globalThis.isElectron && {
@@ -377,7 +378,8 @@ const UserPreferencesPage = () => {
             <Trans i18nKey="userSettings.DescAutomaticUpdateCheck" />
           ),
           defaultValue: true,
-          value: autoAutomaticUpdateCheck,
+          // Lab: never stored means on, as the desktop app applies it.
+          value: autoAutomaticUpdateCheck !== false,
           onChange: setAutoAutomaticUpdateCheck,
         },
         {
